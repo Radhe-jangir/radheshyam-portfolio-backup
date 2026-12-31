@@ -85,10 +85,14 @@ export async function getSiteData(): Promise<SiteData> {
         return mergeWithDefaults(data.data as Partial<SiteData>);
       }
 
-      if (!error && !data) {
-        const fresh = structuredClone(DEFAULT_SITE_DATA);
-        await saveSiteData(fresh);
-        return fresh;
+      if (!error && !data && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        try {
+          const fresh = structuredClone(DEFAULT_SITE_DATA);
+          await saveSiteData(fresh);
+          return fresh;
+        } catch {
+          return structuredClone(DEFAULT_SITE_DATA);
+        }
       }
     }
   }
@@ -165,6 +169,7 @@ export async function appendContactMessage(
 
 export async function incrementVisit(): Promise<void> {
   if (isVercelWithoutSupabase()) return;
+  if (process.env.VERCEL && !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
   const current = await getSiteData();
   if (!current.settings.analyticsEnabled) return;
 
