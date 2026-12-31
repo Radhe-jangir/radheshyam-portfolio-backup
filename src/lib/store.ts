@@ -39,13 +39,13 @@ function mergeWithDefaults(input: Partial<SiteData> | null | undefined): SiteDat
   };
 }
 
-function isVercelWithoutSupabase(): boolean {
-  return Boolean(process.env.VERCEL && !isSupabaseConfigured());
+function isVercelWithoutWriteKey(): boolean {
+  return Boolean(process.env.VERCEL && !(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY));
 }
 
 function getSiteBaseError(): Error {
   return new Error(
-    "Persistent storage is not configured on this serverless deployment. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in your Vercel Environment Variables (and run supabase/schema.sql) so edits, uploads, and messages persist.",
+    "Persistent storage is not fully configured on this serverless deployment. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in your Vercel Environment Variables (and run supabase/schema.sql) so edits, uploads, and messages persist.",
   );
 }
 
@@ -56,7 +56,7 @@ async function readLocalStore(): Promise<SiteData> {
     return mergeWithDefaults(parsed);
   } catch {
     const fresh = structuredClone(DEFAULT_SITE_DATA);
-    if (!isVercelWithoutSupabase()) {
+    if (!process.env.VERCEL) {
       await writeLocalStore(fresh);
     }
     return fresh;
@@ -64,7 +64,7 @@ async function readLocalStore(): Promise<SiteData> {
 }
 
 async function writeLocalStore(data: SiteData): Promise<void> {
-  if (isVercelWithoutSupabase()) {
+  if (process.env.VERCEL) {
     throw getSiteBaseError();
   }
   await fs.mkdir(path.dirname(LOCAL_STORE_PATH), { recursive: true });
@@ -168,8 +168,7 @@ export async function appendContactMessage(
 }
 
 export async function incrementVisit(): Promise<void> {
-  if (isVercelWithoutSupabase()) return;
-  if (process.env.VERCEL && !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (isVercelWithoutWriteKey()) return;
   const current = await getSiteData();
   if (!current.settings.analyticsEnabled) return;
 
@@ -194,5 +193,5 @@ export function getStorageMode(): "supabase" | "local-json" {
 }
 
 export function isServerlessReadOnly(): boolean {
-  return isVercelWithoutSupabase();
+  return isVercelWithoutWriteKey();
 }
